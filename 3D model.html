@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Оролт ба Гаралтын Төхөөрөмжийн Тоглоом</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background: #f0f4f8;
+            overflow-x: hidden;
+        }
+
+        .drop-zone {
+            transition: all 0.3s ease;
+            min-height: 200px;
+        }
+
+        .drop-zone.active {
+            transform: scale(1.05);
+            border-color: #3b82f6;
+            background-color: #dbeafe;
+        }
+
+        .device-card {
+            cursor: grab;
+            user-select: none;
+            touch-action: none;
+        }
+
+        .device-card:active {
+            cursor: grabbing;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .correct-animation {
+            animation: bounce 0.5s ease;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <div id="game-container" class="max-w-4xl w-full bg-white rounded-3xl shadow-2xl p-8">
+        <h1 class="text-3xl font-bold text-center text-blue-600 mb-2">💻 Төхөөрөмжийн Ангилагч</h1>
+        <p class="text-center text-gray-600 mb-8">8-р ангийн сурагчдад зориулав: Төхөөрөмжийг зөв төрөлд нь ангилаарай!</p>
+
+        <!-- Score & Timer -->
+        <div class="flex justify-between items-center mb-8 bg-blue-50 p-4 rounded-xl">
+            <div class="text-xl font-bold text-blue-800">Оноо: <span id="score">0</span></div>
+            <div id="feedback" class="font-bold text-lg">🧐 Амжилт хүсье!</div>
+            <div class="text-xl font-bold text-blue-800">Үлдсэн: <span id="items-left">0</span></div>
+        </div>
+
+        <!-- Main Game Area -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+            <!-- Input Zone -->
+            <div id="input-zone" class="drop-zone border-4 border-dashed border-green-300 rounded-2xl p-6 flex flex-col items-center justify-start bg-green-50">
+                <h2 class="text-xl font-bold text-green-700 mb-4">📥 ОРОЛТ</h2>
+                <div class="text-sm text-green-600 mb-4">(Input Devices)</div>
+                <div id="input-items" class="flex flex-wrap gap-2 justify-center"></div>
+            </div>
+
+            <!-- Output Zone -->
+            <div id="output-zone" class="drop-zone border-4 border-dashed border-blue-300 rounded-2xl p-6 flex flex-col items-center justify-start bg-blue-50">
+                <h2 class="text-xl font-bold text-blue-700 mb-4">📤 ГАРАЛТ</h2>
+                <div class="text-sm text-blue-600 mb-4">(Output Devices)</div>
+                <div id="output-items" class="flex flex-wrap gap-2 justify-center"></div>
+            </div>
+        </div>
+
+        <!-- Current Item to Classify -->
+        <div class="flex flex-col items-center justify-center p-6 border-2 border-gray-100 rounded-2xl bg-gray-50 shadow-inner">
+            <div id="active-item-container" class="min-h-[120px] flex items-center justify-center w-full">
+                <!-- Active Item Card will appear here -->
+            </div>
+            <div class="flex gap-4 mt-6">
+                <button onclick="handleClassification('input')" class="px-8 py-3 bg-green-500 hover:bg-green-600 text-white font-bold rounded-full transition shadow-lg active:scale-95">ОРОЛТ 📥</button>
+                <button onclick="handleClassification('output')" class="px-8 py-3 bg-blue-500 hover:bg-blue-600 text-white font-bold rounded-full transition shadow-lg active:scale-95">ГАРАЛТ 📤</button>
+            </div>
+        </div>
+
+        <!-- Restart Button (Hidden by default) -->
+        <div id="game-over" class="hidden text-center mt-8 fade-in">
+            <h2 class="text-2xl font-bold text-indigo-700 mb-4">Тоглоом дууслаа! 🥳</h2>
+            <p id="final-message" class="text-lg mb-6"></p>
+            <button onclick="resetGame()" class="px-10 py-4 bg-indigo-600 text-white rounded-full font-bold hover:bg-indigo-700 transition transform hover:scale-105">Дахин эхлэх</button>
+        </div>
+    </div>
+
+    <script>
+        const devices = [
+            { name: "Гар (Keyboard)", type: "input", icon: "⌨️" },
+            { name: "Хулгана (Mouse)", type: "input", icon: "🖱️" },
+            { name: "Дэлгэц (Monitor)", type: "output", icon: "🖥️" },
+            { name: "Принтер (Printer)", type: "output", icon: "🖨️" },
+            { name: "Чанга яригч (Speaker)", type: "output", icon: "🔊" },
+            { name: "Микрофон (Microphone)", type: "input", icon: "🎙️" },
+            { name: "Сканнер (Scanner)", type: "input", icon: "📠" },
+            { name: "Чихэвч (Headphones)", type: "output", icon: "🎧" },
+            { name: "Веб камер (Webcam)", type: "input", icon: "📷" },
+            { name: "Проектор (Projector)", type: "output", icon: "📽️" },
+            { name: "Жойстик (Joystick)", type: "input", icon: "🕹️" },
+            { name: "График таблет (Graphics Tablet)", type: "input", icon: "✍️" }
+        ];
+
+        let score = 0;
+        let gamePool = [];
+        let currentItem = null;
+
+        const scoreEl = document.getElementById('score');
+        const itemsLeftEl = document.getElementById('items-left');
+        const feedbackEl = document.getElementById('feedback');
+        const activeContainer = document.getElementById('active-item-container');
+        const gameOverEl = document.getElementById('game-over');
+        const inputItemsEl = document.getElementById('input-items');
+        const outputItemsEl = document.getElementById('output-items');
+
+        function initGame() {
+            score = 0;
+            scoreEl.innerText = score;
+            gamePool = [...devices].sort(() => Math.random() - 0.5);
+            inputItemsEl.innerHTML = '';
+            outputItemsEl.innerHTML = '';
+            gameOverEl.classList.add('hidden');
+            nextItem();
+        }
+
+        function nextItem() {
+            itemsLeftEl.innerText = gamePool.length;
+            if (gamePool.length === 0) {
+                endGame();
+                return;
+            }
+
+            currentItem = gamePool.pop();
+            renderActiveItem();
+        }
+
+        function renderActiveItem() {
+            activeContainer.innerHTML = `
+                <div class="device-card bg-white border-2 border-indigo-200 p-6 rounded-2xl shadow-md flex flex-col items-center justify-center animate-bounce-slow w-48 fade-in">
+                    <span class="text-5xl mb-2">${currentItem.icon}</span>
+                    <span class="font-bold text-gray-700 text-center">${currentItem.name}</span>
+                </div>
+            `;
+        }
+
+        function handleClassification(type) {
+            if (!currentItem) return;
+
+            if (currentItem.type === type) {
+                // Correct
+                score += 10;
+                scoreEl.innerText = score;
+                feedbackEl.innerText = "✅ Мундаг байна!";
+                feedbackEl.className = "font-bold text-lg text-green-600";
+                
+                addToCollection(currentItem, type);
+                nextItem();
+            } else {
+                // Wrong
+                score = Math.max(0, score - 5);
+                scoreEl.innerText = score;
+                feedbackEl.innerText = "❌ Дахиад бодоорой!";
+                feedbackEl.className = "font-bold text-lg text-red-600";
+                
+                // Put it back in the pool to try again later
+                gamePool.unshift(currentItem);
+                nextItem();
+            }
+        }
+
+        function addToCollection(item, type) {
+            const list = type === 'input' ? inputItemsEl : outputItemsEl;
+            const badge = document.createElement('div');
+            badge.className = "px-3 py-1 bg-white rounded-lg shadow-sm border border-gray-200 text-sm animate-pulse";
+            badge.innerText = `${item.icon} ${item.name.split(' ')[0]}`;
+            list.appendChild(badge);
+        }
+
+        function endGame() {
+            activeContainer.innerHTML = '';
+            gameOverEl.classList.remove('hidden');
+            const finalMessage = document.getElementById('final-message');
+            
+            let rank = "";
+            if (score >= 120) rank = "🥇 Компьютерийн мастер!";
+            else if (score >= 80) rank = "🥈 Маш сайн суралцагч!";
+            else rank = "🥉 Сайн байна, илүү хичээгээрэй!";
+
+            finalMessage.innerHTML = `Таны нийт оноо: <b>${score}</b><br>${rank}`;
+        }
+
+        function resetGame() {
+            initGame();
+        }
+
+        // Initialize on load
+        window.onload = initGame;
+    </script>
+</body>
+</html>
